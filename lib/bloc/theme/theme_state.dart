@@ -1,24 +1,16 @@
+import 'package:equatable/equatable.dart';
 import 'package:flutter/material.dart';
-import '../services/local_storage_service.dart';
 
-class ThemeProvider with ChangeNotifier {
-  final LocalStorageService _storageService = LocalStorageService();
-  bool _isDarkMode = false;
+class ThemeState extends Equatable {
+  final bool isDarkMode;
 
-  bool get isDarkMode => _isDarkMode;
+  const ThemeState({required this.isDarkMode});
 
-  ThemeProvider() {
-    _isDarkMode = _storageService.getDarkMode();
-  }
-
-  void toggleTheme() {
-    _isDarkMode = !_isDarkMode;
-    _storageService.setDarkMode(_isDarkMode);
-    notifyListeners();
-  }
+  @override
+  List<Object?> get props => [isDarkMode];
 
   ThemeData get themeData {
-    if (_isDarkMode) {
+    if (isDarkMode) {
       return ThemeData.dark().copyWith(
         primaryColor: const Color(0xFF00B5CC),
         colorScheme: const ColorScheme.dark(
@@ -53,5 +45,11 @@ class ThemeProvider with ChangeNotifier {
         ),
       );
     }
+  }
+
+  ThemeState copyWith({bool? isDarkMode}) {
+    return ThemeState(
+      isDarkMode: isDarkMode ?? this.isDarkMode,
+    );
   }
 }

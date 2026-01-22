@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/favorites_provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/favorites/favorites_bloc.dart';
+import '../bloc/favorites/favorites_event.dart';
+import '../bloc/favorites/favorites_state.dart';
 import '../widgets/character_card.dart';
 
 class FavoritesScreen extends StatelessWidget {
@@ -9,9 +11,33 @@ class FavoritesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Consumer<FavoritesProvider>(
-        builder: (context, provider, child) {
-          if (provider.favorites.isEmpty) {
+      body: BlocBuilder<FavoritesBloc, FavoritesState>(
+        builder: (context, state) {
+          if (state is FavoritesLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (state is FavoritesError) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error_outline, size: 64, color: Colors.grey),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Error loading favorites',
+                    style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          if (state is! FavoritesLoaded) {
+            return const SizedBox();
+          }
+
+          if (state.favorites.isEmpty) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -41,10 +67,9 @@ class FavoritesScreen extends StatelessWidget {
               ),
             );
           }
-          // 9934 0521 0036 9043
+
           return Column(
             children: [
-              // Sort Options
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -68,22 +93,32 @@ class FavoritesScreen extends StatelessWidget {
                           children: [
                             _SortChip(
                               label: 'Name',
-                              selected: provider.sortBy == SortBy.name,
-                              onSelected: () => provider.setSortBy(SortBy.name),
+                              selected: state.sortBy == SortBy.name,
+                              onSelected: () {
+                                context.read<FavoritesBloc>().add(
+                                      const ChangeSortBy(sortBy: SortBy.name),
+                                    );
+                              },
                             ),
                             const SizedBox(width: 8),
                             _SortChip(
                               label: 'Status',
-                              selected: provider.sortBy == SortBy.status,
-                              onSelected: () =>
-                                  provider.setSortBy(SortBy.status),
+                              selected: state.sortBy == SortBy.status,
+                              onSelected: () {
+                                context.read<FavoritesBloc>().add(
+                                      const ChangeSortBy(sortBy: SortBy.status),
+                                    );
+                              },
                             ),
                             const SizedBox(width: 8),
                             _SortChip(
                               label: 'Species',
-                              selected: provider.sortBy == SortBy.species,
-                              onSelected: () =>
-                                  provider.setSortBy(SortBy.species),
+                              selected: state.sortBy == SortBy.species,
+                              onSelected: () {
+                                context.read<FavoritesBloc>().add(
+                                      const ChangeSortBy(sortBy: SortBy.species),
+                                    );
+                              },
                             ),
                           ],
                         ),
@@ -93,16 +128,15 @@ class FavoritesScreen extends StatelessWidget {
                 ),
               ),
 
-              // Favorites List
               Expanded(
                 child: ListView.builder(
-                  itemCount: provider.favorites.length,
+                  itemCount: state.favorites.length,
                   itemBuilder: (context, index) {
-                    final character = provider.favorites[index];
+                    final character = state.favorites[index];
                     return CharacterCard(
                       character: character,
                       onFavoriteToggle: () {
-                        provider.loadFavorites();
+                        context.read<FavoritesBloc>().add(const LoadFavorites());
                       },
                     );
                   },

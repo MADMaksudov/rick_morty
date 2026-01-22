@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/theme_provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/theme/theme_bloc.dart';
+import '../bloc/theme/theme_state.dart';
+import '../bloc/theme/theme_event.dart';
 import 'characters_screen.dart';
 import 'favorites_screen.dart';
 
@@ -21,39 +23,41 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = Provider.of<ThemeProvider>(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_currentIndex == 0 ? 'Rick and Morty' : 'Favorites'),
-        actions: [
-          IconButton(
-            icon: Icon(
-              themeProvider.isDarkMode ? Icons.light_mode : Icons.dark_mode,
-            ),
-            onPressed: () {
-              themeProvider.toggleTheme();
+    return BlocBuilder<ThemeBloc, ThemeState>(
+      builder: (context, themeState) {
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(_currentIndex == 0 ? 'Rick and Morty' : 'Favorites'),
+            actions: [
+              IconButton(
+                icon: Icon(
+                  themeState.isDarkMode ? Icons.light_mode : Icons.dark_mode,
+                ),
+                onPressed: () {
+                  context.read<ThemeBloc>().add(const ToggleTheme());
+                },
+                tooltip: 'Toggle theme',
+              ),
+            ],
+          ),
+          body: IndexedStack(index: _currentIndex, children: _screens),
+          bottomNavigationBar: BottomNavigationBar(
+            currentIndex: _currentIndex,
+            onTap: (index) {
+              setState(() {
+                _currentIndex = index;
+              });
             },
-            tooltip: 'Toggle theme',
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.people),
+                label: 'Characters',
+              ),
+              BottomNavigationBarItem(icon: Icon(Icons.star), label: 'Favorites'),
+            ],
           ),
-        ],
-      ),
-      body: IndexedStack(index: _currentIndex, children: _screens),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.people),
-            label: 'Characters',
-          ),
-          BottomNavigationBarItem(icon: Icon(Icons.star), label: 'Favorites'),
-        ],
-      ),
+        );
+      },
     );
   }
 }

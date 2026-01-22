@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'services/local_storage_service.dart';
-import 'providers/characters_provider.dart';
-import 'providers/favorites_provider.dart';
-import 'providers/theme_provider.dart';
+import 'core/di/dependency_injection.dart';
+import 'bloc/characters/characters_bloc.dart';
+import 'bloc/favorites/favorites_bloc.dart';
+import 'bloc/theme/theme_bloc.dart';
+import 'bloc/theme/theme_state.dart';
 import 'screens/home_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Hive
   await LocalStorageService.init();
+  await setupDependencyInjection();
 
   runApp(const MyApp());
 }
@@ -20,18 +22,24 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
+    return MultiBlocProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
-        ChangeNotifierProvider(create: (_) => CharactersProvider()),
-        ChangeNotifierProvider(create: (_) => FavoritesProvider()),
+        BlocProvider(
+          create: (context) => getIt<ThemeBloc>(),
+        ),
+        BlocProvider(
+          create: (context) => getIt<CharactersBloc>(),
+        ),
+        BlocProvider(
+          create: (context) => getIt<FavoritesBloc>(),
+        ),
       ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, themeProvider, child) {
+      child: BlocBuilder<ThemeBloc, ThemeState>(
+        builder: (context, themeState) {
           return MaterialApp(
             title: 'Rick and Morty',
             debugShowCheckedModeBanner: false,
-            theme: themeProvider.themeData,
+            theme: themeState.themeData,
             home: const HomeScreen(),
           );
         },

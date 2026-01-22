@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/characters_provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../bloc/characters/characters_bloc.dart';
+import '../bloc/characters/characters_event.dart';
+import '../bloc/characters/characters_state.dart';
 import '../widgets/character_card.dart';
 
 class CharactersScreen extends StatefulWidget {
@@ -28,9 +30,12 @@ class _CharactersScreenState extends State<CharactersScreen> {
   void _onScroll() {
     if (_scrollController.position.pixels >=
         _scrollController.position.maxScrollExtent * 0.8) {
-      final provider = context.read<CharactersProvider>();
-      if (!provider.isLoading && provider.hasMore) {
-        provider.loadCharacters();
+      final bloc = context.read<CharactersBloc>();
+      if (bloc.state is CharactersLoaded) {
+        final state = bloc.state as CharactersLoaded;
+        if (state.hasMore && !state.isOffline) {
+          bloc.add(const LoadMoreCharacters());
+        }
       }
     }
   }
@@ -38,27 +43,29 @@ class _CharactersScreenState extends State<CharactersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Consumer<CharactersProvider>(
-        builder: (context, provider, child) {
-          // Показываем индикатор загрузки только если нет данных и не оффлайн
-          if (provider.characters.isEmpty &&
-              provider.isLoading &&
-              !provider.isOffline) {
+      body: BlocBuilder<CharactersBloc, CharactersState>(
+        builder: (context, state) {
+          if (state is CharactersLoading && state.isFirstFetch) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          // Показываем сообщение об оффлайн режиме если нет данных
-          if (provider.characters.isEmpty && provider.isOffline) {
+          if (state is CharactersError && state.characters.isEmpty) {
             return Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.wifi_off, size: 64, color: Colors.grey),
+                  Icon(
+                    state.isOffline ? Icons.wifi_off : Icons.error_outline,
+                    size: 64,
+                    color: Colors.grey,
+                  ),
                   const SizedBox(height: 16),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
-                      'No Internet Connection',
+                      state.isOffline
+                          ? 'No Internet Connection'
+                          : 'Failed to load characters',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -71,14 +78,18 @@ class _CharactersScreenState extends State<CharactersScreen> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Text(
-                      'Please check your connection and try again',
+                      state.isOffline
+                          ? 'Please check your connection and try again'
+                          : 'Something went wrong',
                       style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                       textAlign: TextAlign.center,
                     ),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton.icon(
-                    onPressed: () => provider.refresh(),
+                    onPressed: () {
+                      context.read<CharactersBloc>().add(const RefreshCharacters());
+                    },
                     icon: const Icon(Icons.refresh),
                     label: const Text('Retry'),
                   ),
@@ -87,40 +98,23 @@ class _CharactersScreenState extends State<CharactersScreen> {
             );
           }
 
-          // Показываем сообщение об ошибке (не связанной с интернетом)
-          if (provider.characters.isEmpty &&
-              provider.error != null &&
-              !provider.isOffline) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline, size: 64, color: Colors.grey),
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      'Failed to load characters',
-                      style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ElevatedButton(
-                    onPressed: () => provider.refresh(),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            );
-          }
+          final characters = state is CharactersLoaded
+              ? state.characters
+              : state is CharactersError
+                  ? state.characters
+                  : <dynamic>[];
+          
+          final isOffline = state is CharactersLoaded
+              ? state.isOffline
+              : state is CharactersError
+                  ? state.isOffline
+                  : false;
 
-          // Основной список
+          final hasMore = state is CharactersLoaded ? state.hasMore : false;
+
           return Column(
             children: [
-              // Показываем баннер оффлайн режима если есть данные из кеша
-              if (provider.isOffline && provider.characters.isNotEmpty)
+              if (isOffline && characters.isNotEmpty)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
@@ -143,7 +137,9 @@ class _CharactersScreenState extends State<CharactersScreen> {
                         ),
                       ),
                       TextButton(
-                        onPressed: () => provider.refresh(),
+                        onPressed: () {
+                          context.read<CharactersBloc>().add(const RefreshCharacters());
+                        },
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           minimumSize: const Size(0, 32),
@@ -159,25 +155,25 @@ class _CharactersScreenState extends State<CharactersScreen> {
                     ],
                   ),
                 ),
-              // Список персонажей
               Expanded(
                 child: RefreshIndicator(
-                  onRefresh: provider.refresh,
+                  onRefresh: () async {
+                    context.read<CharactersBloc>().add(const RefreshCharacters());
+                    await Future.delayed(const Duration(milliseconds: 500));
+                  },
                   child: ListView.builder(
                     controller: _scrollController,
                     physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount:
-                        provider.characters.length +
-                        (provider.hasMore && !provider.isOffline ? 1 : 0),
+                    itemCount: characters.length + (hasMore && !isOffline ? 1 : 0),
                     itemBuilder: (context, index) {
-                      if (index == provider.characters.length) {
+                      if (index == characters.length) {
                         return const Padding(
                           padding: EdgeInsets.all(16.0),
                           child: Center(child: CircularProgressIndicator()),
                         );
                       }
 
-                      final character = provider.characters[index];
+                      final character = characters[index];
                       return CharacterCard(
                         character: character,
                         onFavoriteToggle: () {

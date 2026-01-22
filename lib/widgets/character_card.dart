@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../models/character.dart';
-import '../providers/favorites_provider.dart';
-import '../providers/characters_provider.dart';
+import '../bloc/favorites/favorites_bloc.dart';
+import '../bloc/favorites/favorites_event.dart';
+import '../bloc/characters/characters_bloc.dart';
+import '../bloc/characters/characters_event.dart';
 
 class CharacterCard extends StatefulWidget {
   final Character character;
@@ -55,29 +57,20 @@ class _CharacterCardState extends State<CharacterCard>
 
   @override
   Widget build(BuildContext context) {
-    final favoritesProvider = Provider.of<FavoritesProvider>(
-      context,
-      listen: false,
-    );
-    final charactersProvider = Provider.of<CharactersProvider>(
-      context,
-      listen: false,
-    );
-    final isFavorite = favoritesProvider.isFavorite(widget.character.id);
+    final favoritesBloc = context.read<FavoritesBloc>();
+    final charactersBloc = context.read<CharactersBloc>();
+    final isFavorite = favoritesBloc.isFavorite(widget.character.id);
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          // Could navigate to detail screen here
-        },
+        onTap: () {},
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Character Image
               Hero(
                 tag: 'character_${widget.character.id}',
                 child: ClipRRect(
@@ -104,12 +97,10 @@ class _CharacterCardState extends State<CharacterCard>
               ),
               const SizedBox(width: 12),
 
-              // Character Info
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Name
                     Text(
                       widget.character.name,
                       style: const TextStyle(
@@ -121,7 +112,6 @@ class _CharacterCardState extends State<CharacterCard>
                     ),
                     const SizedBox(height: 4),
 
-                    // Status
                     Row(
                       children: [
                         Container(
@@ -148,7 +138,6 @@ class _CharacterCardState extends State<CharacterCard>
                     ),
                     const SizedBox(height: 8),
 
-                    // Gender
                     Text(
                       'Gender: ${widget.character.gender}',
                       style: TextStyle(fontSize: 13, color: Colors.grey[600]),
@@ -157,7 +146,6 @@ class _CharacterCardState extends State<CharacterCard>
                     ),
                     const SizedBox(height: 4),
 
-                    // Location
                     if (widget.character.location != null)
                       Text(
                         'Location: ${widget.character.location!.name}',
@@ -169,7 +157,6 @@ class _CharacterCardState extends State<CharacterCard>
                 ),
               ),
 
-              // Favorite Button
               ScaleTransition(
                 scale: _scaleAnimation,
                 child: IconButton(
@@ -183,11 +170,11 @@ class _CharacterCardState extends State<CharacterCard>
                       _animationController.reverse();
                     });
 
-                    await favoritesProvider.toggleFavorite(widget.character);
-                    charactersProvider.updateCharacterFavoriteStatus(
-                      widget.character.id,
-                      !isFavorite,
-                    );
+                    favoritesBloc.add(ToggleFavorite(character: widget.character));
+                    charactersBloc.add(UpdateCharacterFavoriteStatus(
+                      characterId: widget.character.id,
+                      isFavorite: !isFavorite,
+                    ));
 
                     widget.onFavoriteToggle?.call();
                   },
